@@ -1021,14 +1021,22 @@ impl Filter {
         Ok(())
     }
 
-    /// Reverses the record's per-base tags to read orientation when `reverse_tags`: the one change
-    /// made to every record of the run, whether or not it is evaluated. [`Self::process_record_raw`]
+    /// Checks that the record's tags are whole, then reverses its per-base tags to read orientation
+    /// when `reverse_tags`: the one change made to every record of the run, whether or not it is
+    /// evaluated. A record with a broken tag is an error even without `reverse_tags`, so that it
+    /// never reaches the output or the rejects. [`Self::process_record_raw`]
     /// makes it first, and the template filter makes it for each record a failed template leaves
     /// unevaluated, as fgbio reverses every read of a template before filtering it
     /// (`FilterConsensusReads.scala:195-200`, fgbio `origin/main` e51a661). Anything else every
-    /// record must get before evaluation belongs here too, so the two cannot drift; the one check
-    /// every record gets, [`Self::ensure_base_qualities`], is made just before it on both paths.
+    /// record must get before evaluation belongs here too, so the two cannot drift; the other
+    /// check every record gets, [`Self::ensure_base_qualities`], is made just before it on both
+    /// paths.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error naming the read and the tag if a tag is cut off or has an unknown type.
     pub(crate) fn orient_per_base_tags(record: &mut RawRecord, reverse_tags: bool) -> Result<()> {
+        fgumi_raw_bam::check_tags(record)?;
         if reverse_tags {
             reverse_per_base_tags_raw(record)?;
         }

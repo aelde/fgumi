@@ -745,6 +745,11 @@ pub fn merge_raw(
 /// With `keep_aligner_qc_fail`, Step 4 ORs the unmapped read's QC-fail flag into each
 /// mapped record's own flag instead of replacing it (see
 /// [`ZipperMergeRules::keep_aligner_qc_fail`]); `false` is fgbio `ZipperBams` parity.
+///
+/// # Errors
+///
+/// Returns an error if a read of either template has a broken tag, or if the mate information
+/// cannot be fixed.
 pub(crate) fn merge_raw_with(
     unmapped: &Template,
     mapped: &mut Template,
@@ -753,7 +758,12 @@ pub(crate) fn merge_raw_with(
     keep_aligner_qc_fail: bool,
     aux_scratch: &mut Vec<u8>,
 ) -> Result<()> {
-    // Step 1: Fix mate info
+    // The tag copy below stops at a broken tag, which would lose it and any tags after it.
+    for record in unmapped.records() {
+        fgumi_raw_bam::check_tags(record)?;
+    }
+
+    // Step 1: Fix mate info, which checks the mapped reads' tags
     mapped.fix_mate_info()?;
 
     // Step 2: Remove the configured tag set from mapped reads. One single-pass
@@ -1116,10 +1126,17 @@ fn revcomp_tag_in_place_raw_by_type(
 /// cloning them. A `PG` tag naming an unmapped @PG that the output header renamed is
 /// rewritten to the new ID, as [`merge_raw_with`] does for tags it copies, so the read
 /// keeps naming the program that produced it.
+///
+/// # Errors
+///
+/// Returns an error if a read has a broken tag.
 fn encode_unmapped_template_records(
     template: &Template,
     tags: &ZipperTags,
 ) -> Result<Vec<RawRecord>> {
+    for record in template.records() {
+        fgumi_raw_bam::check_tags(record)?;
+    }
     let mut records = template.records().to_vec();
     if tags.pg_renames.is_empty() {
         return Ok(records);

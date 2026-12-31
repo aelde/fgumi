@@ -357,7 +357,8 @@ struct TemplateFilterOutcome {
 ///
 /// A template with no primary read (only secondary or supplementary records, for example after
 /// its primary reads were removed upstream) is an error naming the template, as in fgbio, which
-/// throws `"<name> had no R1."` (`:190`). So is any error evaluating a record.
+/// throws `"<name> had no R1."` (`:190`). So is any error evaluating a record, and a broken tag
+/// on any record, evaluated or not.
 ///
 /// Shared by both template step builders so the short-circuit cannot drift between them.
 fn filter_template_records(
